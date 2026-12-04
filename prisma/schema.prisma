@@ -9,11 +9,30 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Role{
+  STUDENT
+  ADMIN
+}
+
 model Student{
   id String @id @default(uuid())
   name String
-  email String
+  passwordHash String
+  email String @unique
   major String
+  role Role @default(STUDENT)
+  refreshTokenHash String?
+  datasets Dataset[]
 
   @@map("students")
+}
+
+model Dataset {
+  id        String  @id @default(uuid())
+  title     String
+  studentId String
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("datasets")
 }

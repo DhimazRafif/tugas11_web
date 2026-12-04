@@ -4,17 +4,33 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateStudentDto } from './dto/create-student.dto.js';
 import { UpdateStudentDto } from './dto/update-student.dto.js';
+
+const SAFE_STUDENT_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  major: true,
+  role: true,
+} satisfies Prisma.StudentSelect;
 
 @Injectable()
 export class StudentsService {
   constructor(private readonly prisma: PrismaService) {}
   async create(createStudentDto: CreateStudentDto) {
+    const { password, ...rest } = createStudentDto;
+    const passwordHash = await bcrypt.hash(password, 10);
+
     try {
       return await this.prisma.student.create({
-        data: createStudentDto,
+        data: {
+          ...rest,
+          passwordHash,
+        },
+        select: SAFE_STUDENT_SELECT,
       });
     } catch (error) {
       if (
@@ -60,6 +76,7 @@ export class StudentsService {
   async findOne(id: string) {
     const student = await this.prisma.student.findUnique({
       where: { id },
+      select: SAFE_STUDENT_SELECT,
     });
 
     if (!student) {
@@ -69,10 +86,18 @@ export class StudentsService {
   }
 
   async update(id: string, updateStudentDto: UpdateStudentDto) {
+    const { password, ...rest } = updateStudentDto;
+    const data: Prisma.StudentUpdateInput = { ...rest };
+
+    if (password) {
+      data.passwordHash = await bcrypt.hash(password, 10);
+    }
+
     try {
       return await this.prisma.student.update({
         where: { id },
-        data: updateStudentDto,
+        data,
+        select: SAFE_STUDENT_SELECT,
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
